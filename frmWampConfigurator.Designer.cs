@@ -43,6 +43,7 @@
         /// </summary>
         private void InitializeComponent()
         {
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(frmWampConfigurator));
             groupBoxConfig = new GroupBox();
             textBoxWampPath = new TextBox();
             buttonBrowseWampPath = new Button();
@@ -51,13 +52,13 @@
             labelApacheVersion = new Label();
             groupBoxDomains = new GroupBox();
             dataGridViewDomains = new DataGridView();
+            dataGridViewTextBoxColumn1 = new DataGridViewTextBoxColumn();
+            dataGridViewTextBoxColumn2 = new DataGridViewTextBoxColumn();
             buttonAddDomain = new Button();
             buttonRemoveDomain = new Button();
             buttonGenerateSSL = new Button();
             progressBar = new ProgressBar();
             richTextBoxLog = new RichTextBox();
-            dataGridViewTextBoxColumn1 = new DataGridViewTextBoxColumn();
-            dataGridViewTextBoxColumn2 = new DataGridViewTextBoxColumn();
             groupBoxConfig.SuspendLayout();
             groupBoxDomains.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridViewDomains).BeginInit();
@@ -122,7 +123,7 @@
             groupBoxDomains.Controls.Add(buttonRemoveDomain);
             groupBoxDomains.Location = new Point(12, 120);
             groupBoxDomains.Name = "groupBoxDomains";
-            groupBoxDomains.Size = new Size(380, 200);
+            groupBoxDomains.Size = new Size(380, 206);
             groupBoxDomains.TabIndex = 1;
             groupBoxDomains.TabStop = false;
             groupBoxDomains.Text = "Domains";
@@ -139,49 +140,6 @@
             dataGridViewDomains.Size = new Size(360, 130);
             dataGridViewDomains.TabIndex = 0;
             // 
-            // buttonAddDomain
-            // 
-            buttonAddDomain.Location = new Point(10, 165);
-            buttonAddDomain.Name = "buttonAddDomain";
-            buttonAddDomain.Size = new Size(120, 25);
-            buttonAddDomain.TabIndex = 1;
-            buttonAddDomain.Text = "Add Domain";
-            // 
-            // buttonRemoveDomain
-            // 
-            buttonRemoveDomain.Location = new Point(250, 165);
-            buttonRemoveDomain.Name = "buttonRemoveDomain";
-            buttonRemoveDomain.Size = new Size(120, 25);
-            buttonRemoveDomain.TabIndex = 2;
-            buttonRemoveDomain.Text = "Remove Selected";
-            // 
-            // buttonGenerateSSL
-            // 
-            buttonGenerateSSL.Location = new Point(12, 330);
-            buttonGenerateSSL.Name = "buttonGenerateSSL";
-            buttonGenerateSSL.Size = new Size(380, 35);
-            buttonGenerateSSL.TabIndex = 2;
-            buttonGenerateSSL.Text = "Generate SSL Configuration";
-            // 
-            // progressBar
-            // 
-            progressBar.Location = new Point(12, 375);
-            progressBar.Name = "progressBar";
-            progressBar.Size = new Size(380, 23);
-            progressBar.TabIndex = 3;
-            // 
-            // richTextBoxLog
-            // 
-            richTextBoxLog.BackColor = Color.White;
-            richTextBoxLog.Font = new Font("Consolas", 10F);
-            richTextBoxLog.ForeColor = Color.Black;
-            richTextBoxLog.Location = new Point(410, 12);
-            richTextBoxLog.Name = "richTextBoxLog";
-            richTextBoxLog.ReadOnly = true;
-            richTextBoxLog.Size = new Size(378, 386);
-            richTextBoxLog.TabIndex = 4;
-            richTextBoxLog.Text = "";
-            // 
             // dataGridViewTextBoxColumn1
             // 
             dataGridViewTextBoxColumn1.HeaderText = "Domain Name";
@@ -192,17 +150,70 @@
             dataGridViewTextBoxColumn2.HeaderText = "Document Root";
             dataGridViewTextBoxColumn2.Name = "dataGridViewTextBoxColumn2";
             // 
+            // buttonAddDomain
+            // 
+            buttonAddDomain.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            buttonAddDomain.Image = Properties.Resources._3499796_domain_free_gift_included_present_privacy_whois_107638;
+            buttonAddDomain.Location = new Point(10, 161);
+            buttonAddDomain.Name = "buttonAddDomain";
+            buttonAddDomain.Size = new Size(120, 39);
+            buttonAddDomain.TabIndex = 1;
+            buttonAddDomain.Text = "Add Domain";
+            buttonAddDomain.TextImageRelation = TextImageRelation.ImageBeforeText;
+            // 
+            // buttonRemoveDomain
+            // 
+            buttonRemoveDomain.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            buttonRemoveDomain.Image = Properties.Resources.remove_delete_exit_close_1545;
+            buttonRemoveDomain.Location = new Point(250, 161);
+            buttonRemoveDomain.Name = "buttonRemoveDomain";
+            buttonRemoveDomain.Size = new Size(120, 39);
+            buttonRemoveDomain.TabIndex = 2;
+            buttonRemoveDomain.Text = "Remove Selected";
+            buttonRemoveDomain.TextImageRelation = TextImageRelation.ImageBeforeText;
+            // 
+            // buttonGenerateSSL
+            // 
+            buttonGenerateSSL.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            buttonGenerateSSL.Image = Properties.Resources._3499791_certificate_https_ssl_107639;
+            buttonGenerateSSL.Location = new Point(12, 332);
+            buttonGenerateSSL.Name = "buttonGenerateSSL";
+            buttonGenerateSSL.Size = new Size(380, 65);
+            buttonGenerateSSL.TabIndex = 2;
+            buttonGenerateSSL.Text = "Generate SSL Configuration";
+            buttonGenerateSSL.TextImageRelation = TextImageRelation.ImageBeforeText;
+            // 
+            // progressBar
+            // 
+            progressBar.Location = new Point(12, 401);
+            progressBar.Name = "progressBar";
+            progressBar.Size = new Size(380, 44);
+            progressBar.TabIndex = 3;
+            // 
+            // richTextBoxLog
+            // 
+            richTextBoxLog.BackColor = Color.White;
+            richTextBoxLog.Font = new Font("Consolas", 10F);
+            richTextBoxLog.ForeColor = Color.Black;
+            richTextBoxLog.Location = new Point(410, 12);
+            richTextBoxLog.Name = "richTextBoxLog";
+            richTextBoxLog.ReadOnly = true;
+            richTextBoxLog.Size = new Size(378, 433);
+            richTextBoxLog.TabIndex = 4;
+            richTextBoxLog.Text = "";
+            // 
             // frmWampConfigurator
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.LightSteelBlue;
-            ClientSize = new Size(800, 410);
+            ClientSize = new Size(800, 457);
             Controls.Add(groupBoxConfig);
             Controls.Add(groupBoxDomains);
             Controls.Add(buttonGenerateSSL);
             Controls.Add(progressBar);
             Controls.Add(richTextBoxLog);
+            Icon = (Icon)resources.GetObject("$this.Icon");
             MaximizeBox = false;
             Name = "frmWampConfigurator";
             StartPosition = FormStartPosition.CenterScreen;

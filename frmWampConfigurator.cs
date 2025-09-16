@@ -145,6 +145,58 @@ namespace MyWampSSL
                 return;
             }
 
+            // Check for existing domain entries in WAMP
+            string wampPath = textBoxWampPath.Text;
+            string apacheVhostPath = Path.Combine(wampPath, "bin", "apache", "apache2.4.54", "conf", "extra", "httpd-vhosts.conf"); // Adjust version as needed
+            if (!File.Exists(apacheVhostPath))
+            {
+                MessageBox.Show("Could not find Apache vhosts file.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            var existingDomains = new List<string>();
+            string vhostContent = File.ReadAllText(apacheVhostPath);
+            foreach (var (domain, _) in domains)
+            {
+                if (vhostContent.Contains(domain, StringComparison.OrdinalIgnoreCase))
+                    existingDomains.Add(domain);
+            }
+
+            if (existingDomains.Count > 0)
+            {
+                var result = MessageBox.Show(
+                    $"The following domains already exist in WAMP:\n{string.Join("\n", existingDomains)}\n\nDo you want to delete their entries before adding fresh ones?",
+                    "Confirm Domain Deletion",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning);
+
+                if (result != DialogResult.Yes)
+                {
+                    MessageBox.Show("Operation aborted by user.", "Aborted", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                // Remove existing domain entries from vhosts file
+                var lines = File.ReadAllLines(apacheVhostPath).ToList();
+                var newLines = new List<string>();
+                bool skip = false;
+                foreach (var line in lines)
+                {
+                    // Detect start of a domain block
+                    if (existingDomains.Any(d => line.Contains(d, StringComparison.OrdinalIgnoreCase)))
+                        skip = true;
+                    if (!skip)
+                        newLines.Add(line);
+                    // Detect end of a domain block
+                    if (skip && line.Trim().Equals("</VirtualHost>", StringComparison.OrdinalIgnoreCase))
+                    {
+                        skip = false;
+                        continue;
+                    }
+                }
+                File.WriteAllLines(apacheVhostPath, newLines);
+            }
+
             // Paths
             string sslDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WampSSL");
             Directory.CreateDirectory(sslDir);
