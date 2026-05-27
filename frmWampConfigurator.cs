@@ -1,9 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace MyWampSSL
@@ -14,152 +15,116 @@ namespace MyWampSSL
         {
             InitializeComponent();
 
-            // Wire up button click events
             buttonAddDomain.Click += buttonAddDomain_Click;
             buttonRemoveDomain.Click += buttonRemoveDomain_Click;
             buttonGenerateSSL.Click += buttonGenerateSSL_Click;
             buttonBrowseWampPath.Click += buttonBrowseWampPath_Click;
+
+            textBoxWampPath.TextChanged += (_, _) => textBoxApacheVersion.Text = GetApacheVersion();
+            Load += Form1_Load;
         }
 
-        private void Form1_Load(object sender, EventArgs e)
+        private void Form1_Load(object? sender, EventArgs e)
         {
-            textBoxWampPath.ReadOnly = true;
-            textBoxWampPath.Click += textBoxWampPath_Click;
-
-            // Try to get Apache version and populate the field
-            string apacheVersion = GetApacheVersion();
-            textBoxApacheVersion.Text = apacheVersion;
+            if (string.IsNullOrWhiteSpace(textBoxWampPath.Text))
+            {
+                if (Directory.Exists(@"C:\wamp64")) textBoxWampPath.Text = @"C:\wamp64";
+                else if (Directory.Exists(@"C:\wamp"))  textBoxWampPath.Text = @"C:\wamp";
+            }
+            textBoxApacheVersion.Text = GetApacheVersion();
         }
 
-        // Add this helper method to your frmWampConfigurator class
         private string GetApacheVersion()
         {
             try
             {
-                // Assume WAMP path is set, and apache exe is in bin\apache\apache2.x.x\bin\httpd.exe
                 string wampPath = textBoxWampPath.Text;
                 if (string.IsNullOrWhiteSpace(wampPath) || !Directory.Exists(wampPath))
-                    return "WAMP path not set";
+                    return "";
 
-                // Find apache bin directory
                 string apacheBinDir = Path.Combine(wampPath, "bin", "apache");
-                if (!Directory.Exists(apacheBinDir))
-                    return "Apache not found";
+                if (!Directory.Exists(apacheBinDir)) return "";
 
-                // Find httpd.exe in subdirectories
-                var dirs = Directory.GetDirectories(apacheBinDir);
-                foreach (var dir in dirs)
+                foreach (var dir in Directory.GetDirectories(apacheBinDir))
                 {
                     string httpdPath = Path.Combine(dir, "bin", "httpd.exe");
-                    if (File.Exists(httpdPath))
+                    if (!File.Exists(httpdPath)) continue;
+
+                    var psi = new ProcessStartInfo
                     {
-                        var psi = new ProcessStartInfo
-                        {
-                            FileName = httpdPath,
-                            Arguments = "-v",
-                            RedirectStandardOutput = true,
-                            UseShellExecute = false,
-                            CreateNoWindow = true
-                        };
-                        using (var process = Process.Start(psi))
-                        {
-                            string output = process.StandardOutput.ReadToEnd();
-                            process.WaitForExit();
-                            var match = Regex.Match(output, @"Server version:\s*Apache\/([^\s]+)");
-                            if (match.Success)
-                                return match.Groups[1].Value;
-                        }
-                    }
+                        FileName = httpdPath,
+                        Arguments = "-v",
+                        RedirectStandardOutput = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    };
+                    using var process = Process.Start(psi)!;
+                    string output = process.StandardOutput.ReadToEnd();
+                    process.WaitForExit();
+                    var match = Regex.Match(output, @"Server version:\s*Apache\/([^\s]+)");
+                    if (match.Success) return match.Groups[1].Value;
                 }
-                return "Apache not found";
+                return "";
             }
             catch
             {
-                return "Error retrieving version";
+                return "";
             }
         }
 
-        private void textBoxWampPath_Click(object sender, EventArgs e)
+        private void buttonAddDomain_Click(object? sender, EventArgs e)
         {
-            using (var fbd = new FolderBrowserDialog())
-            {
-                if (fbd.ShowDialog() == DialogResult.OK)
-                    textBoxWampPath.Text = fbd.SelectedPath;
-            }
+            using var dialog = new DomainDialog();
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+                dataGridViewDomains.Rows.Add(dialog.DomainName, dialog.DocumentRoot);
         }
 
-        private void buttonAddDomain_Click(object sender, EventArgs e)
+        private void buttonRemoveDomain_Click(object? sender, EventArgs e)
         {
-            using (var dialog = new DomainDialog())
-            {
-                if (dialog.ShowDialog(this) == DialogResult.OK)
-                {
-                    dataGridViewDomains.Rows.Add(dialog.DomainName, dialog.DocumentRoot);
-                }
-            }
-        }
-
-        private void buttonRemoveDomain_Click(object sender, EventArgs e)
-        {
-            // Remove selected row
             if (dataGridViewDomains.SelectedRows.Count > 0)
-            {
                 dataGridViewDomains.Rows.RemoveAt(dataGridViewDomains.SelectedRows[0].Index);
-            }
         }
 
-        // Add this method to your frmWampConfigurator class
-        private void buttonBrowseWampPath_Click(object sender, EventArgs e)
+        private void buttonBrowseWampPath_Click(object? sender, EventArgs e)
         {
-            using (var fbd = new FolderBrowserDialog())
-            {
-                if (fbd.ShowDialog() == DialogResult.OK)
-                    textBoxWampPath.Text = fbd.SelectedPath;
-            }
+            using var fbd = new FolderBrowserDialog();
+            if (fbd.ShowDialog() == DialogResult.OK)
+                textBoxWampPath.Text = fbd.SelectedPath;
         }
 
-        // Resolve OpenSSL executable path. Search common WAMP locations, PATH, and known install locations.
-        private string ResolveOpenSslPath(string wampPath)
+        private string? ResolveOpenSslPath(string wampPath, string apacheVersion)
         {
-            // 1) Check typical WAMP apache bin folder (uses the textBoxApacheVersion content)
-            if (!string.IsNullOrWhiteSpace(wampPath) && Directory.Exists(wampPath) && !string.IsNullOrWhiteSpace(textBoxApacheVersion.Text))
+            if (!string.IsNullOrWhiteSpace(apacheVersion))
             {
-                try
-                {
-                    string apacheFolderName = "apache" + textBoxApacheVersion.Text; // matches your folder naming style
-                    string candidate = Path.Combine(wampPath, "bin", "apache", apacheFolderName, "bin", "openssl.exe");
-                    if (File.Exists(candidate))
-                        return candidate;
-                }
-                catch { /* ignore and continue searching */ }
+                string candidate = Path.Combine(wampPath, "bin", "apache", "apache" + apacheVersion, "bin", "openssl.exe");
+                if (File.Exists(candidate)) return candidate;
             }
 
-            // 2) Search entire WAMP tree (fast exit on first match)
-            if (!string.IsNullOrWhiteSpace(wampPath) && Directory.Exists(wampPath))
+            if (Directory.Exists(wampPath))
             {
-                try
+                string apacheBin = Path.Combine(wampPath, "bin", "apache");
+                if (Directory.Exists(apacheBin))
                 {
-                    var found = Directory.EnumerateFiles(wampPath, "openssl.exe", SearchOption.AllDirectories).FirstOrDefault();
-                    if (!string.IsNullOrEmpty(found))
-                        return found;
+                    foreach (var dir in Directory.EnumerateDirectories(apacheBin))
+                    {
+                        var candidate = Path.Combine(dir, "bin", "openssl.exe");
+                        if (File.Exists(candidate)) return candidate;
+                    }
                 }
-                catch { /* may throw on unauthorized dirs - ignore */ }
             }
 
-            // 3) Check PATH environment variable
-            var paths = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+            var paths = (Environment.GetEnvironmentVariable("PATH") ?? "")
+                .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
             foreach (var p in paths)
             {
                 try
                 {
                     var candidate = Path.Combine(p.Trim(), "openssl.exe");
-                    if (File.Exists(candidate))
-                        return candidate;
+                    if (File.Exists(candidate)) return candidate;
                 }
                 catch { }
             }
 
-            // 4) Check common OpenSSL install locations
             var common = new[]
             {
                 @"C:\Program Files\OpenSSL-Win64\bin\openssl.exe",
@@ -169,260 +134,221 @@ namespace MyWampSSL
                 @"C:\Program Files\Git\usr\bin\openssl.exe"
             };
             foreach (var c in common)
-                if (File.Exists(c))
-                    return c;
+                if (File.Exists(c)) return c;
 
             return null;
         }
 
-        // Add validation before running SSL generation
-        private async void buttonGenerateSSL_Click(object sender, EventArgs e)
+        private void Log(string message)
         {
-            // Validate WAMP path
-            if (string.IsNullOrWhiteSpace(textBoxWampPath.Text) || !Directory.Exists(textBoxWampPath.Text))
+            if (richTextBoxLog.InvokeRequired)
+                richTextBoxLog.Invoke(() => { richTextBoxLog.AppendText(message + Environment.NewLine); });
+            else
+                richTextBoxLog.AppendText(message + Environment.NewLine);
+        }
+
+        private async void buttonGenerateSSL_Click(object? sender, EventArgs e)
+        {
+            string wampPath = textBoxWampPath.Text?.Trim() ?? "";
+            if (string.IsNullOrEmpty(wampPath) || !Directory.Exists(wampPath))
             {
-                MessageBox.Show("Please select a valid WAMP path.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Please select a valid WAMP path.", "Validation Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            var domains = new List<(string Domain, string Root)>();
+            var sites = new List<(string Domain, string DocRoot)>();
             foreach (DataGridViewRow row in dataGridViewDomains.Rows)
             {
-                if (!row.IsNewRow)
-                {
-                    string domain = row.Cells[0].Value?.ToString();
-                    string root = row.Cells[1].Value?.ToString();
-                    if (!string.IsNullOrWhiteSpace(domain) && !string.IsNullOrWhiteSpace(root))
-                        domains.Add((domain, root));
-                }
+                if (row.IsNewRow) continue;
+                string? domain = row.Cells[0].Value?.ToString()?.Trim();
+                string? root   = row.Cells[1].Value?.ToString()?.Trim();
+                if (!string.IsNullOrEmpty(domain) && !string.IsNullOrEmpty(root))
+                    sites.Add((domain, root));
             }
 
-            if (domains.Count == 0)
+            if (sites.Count == 0)
             {
-                MessageBox.Show("No domains to process.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Add at least one domain.", "Validation Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            // Check for existing domain entries in WAMP
-            string wampPath = textBoxWampPath.Text;
-            string apacheVhostPath = Path.Combine(wampPath, "bin", "apache", "apache"+textBoxApacheVersion.Text, "conf", "extra", "httpd-vhosts.conf"); // Adjust version as needed
-            if (!File.Exists(apacheVhostPath))
+            string apacheVersion = textBoxApacheVersion.Text?.Trim() ?? "";
+            if (string.IsNullOrEmpty(apacheVersion))
             {
-                MessageBox.Show("Could not find Apache vhosts file." + apacheVhostPath, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                apacheVersion = GetApacheVersion();
+                textBoxApacheVersion.Text = apacheVersion;
+            }
+            if (string.IsNullOrEmpty(apacheVersion))
+            {
+                MessageBox.Show("Could not detect Apache version from WAMP path.",
+                    "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            var existingDomains = new List<string>();
-            string vhostContent = File.ReadAllText(apacheVhostPath);
-            foreach (var (domain, _) in domains)
+            string apacheDir = Path.Combine(wampPath, "bin", "apache", "apache" + apacheVersion);
+            string vhostsPath = Path.Combine(apacheDir, "conf", "extra", "httpd-vhosts.conf");
+            string httpdExe   = Path.Combine(apacheDir, "bin", "httpd.exe");
+            if (!File.Exists(vhostsPath))
             {
-                if (vhostContent.Contains(domain, StringComparison.OrdinalIgnoreCase))
-                    existingDomains.Add(domain);
-            }
-
-            if (existingDomains.Count > 0)
-            {
-                var result = MessageBox.Show(
-                    $"The following domains already exist in WAMP:\n{string.Join("\n", existingDomains)}\n\nDo you want to delete their entries before adding fresh ones?",
-                    "Confirm Domain Deletion",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Warning);
-
-                if (result != DialogResult.Yes)
-                {
-                    MessageBox.Show("Operation aborted by user.", "Aborted", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
-
-                // Remove existing domain entries from vhosts file
-                var lines = File.ReadAllLines(apacheVhostPath).ToList();
-                var newLines = new List<string>();
-                bool skip = false;
-                foreach (var line in lines)
-                {
-                    // Detect start of a domain block
-                    if (existingDomains.Any(d => line.Contains(d, StringComparison.OrdinalIgnoreCase)))
-                        skip = true;
-                    if (!skip)
-                        newLines.Add(line);
-                    // Detect end of a domain block
-                    if (skip && line.Trim().Equals("</VirtualHost>", StringComparison.OrdinalIgnoreCase))
-                    {
-                        skip = false;
-                        continue;
-                    }
-                }
-                File.WriteAllLines(apacheVhostPath, newLines);
-            }
-
-            // Resolve openssl location
-            string opensslExe = ResolveOpenSslPath(wampPath);
-            if (string.IsNullOrEmpty(opensslExe))
-            {
-                MessageBox.Show(
-                    "OpenSSL executable not found. Please ensure openssl.exe is available in one of the following locations:\n\n" +
-                    "- Inside WAMP's Apache bin directory (e.g., WAMP\\bin\\apache\\apacheX.X.X\\bin)\n" +
-                    "- In a directory listed in your system's PATH environment variable.\n" +
-                    "- In a standard installation folder (e.g., C:\\Program Files\\OpenSSL-Win64\\bin)\n\n" +
-                    "Please install OpenSSL or configure your WAMP installation correctly.",
-                    "OpenSSL Not Found",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+                MessageBox.Show("Apache vhosts file not found:\n" + vhostsPath, "Validation Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            // Find openssl.cnf
-            string opensslCfg = null;
-            string opensslDir = Path.GetDirectoryName(opensslExe);
-            var confPaths = new[]
+            string? opensslExe = ResolveOpenSslPath(wampPath, apacheVersion);
+            if (opensslExe is null)
             {
-                Path.Combine(opensslDir, "openssl.cnf"),
-                Path.Combine(opensslDir, "..", "openssl.cnf"),
-                Path.Combine(opensslDir, "..", "conf", "openssl.cnf"),
-                Path.Combine(opensslDir, "..", "ssl", "openssl.cnf"),
-                Path.Combine(opensslDir, "..", "..", "ssl", "openssl.cnf")
-            };
-            foreach (var path in confPaths)
-            {
-                if (File.Exists(path))
-                {
-                    opensslCfg = path;
-                    break;
-                }
-            }
-            if (string.IsNullOrEmpty(opensslCfg))
-            {
-                MessageBox.Show("Could not find openssl.cnf configuration file.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("openssl.exe not found in WAMP, PATH, or common install locations.",
+                    "OpenSSL Not Found", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            // Paths
-            string sslDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WampSSL");
+            string sslDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "WampSSL");
             Directory.CreateDirectory(sslDir);
 
-            // Build PowerShell script
-            var sb = new StringBuilder();
-            sb.AppendLine("# ============================================");
-            sb.AppendLine("#  CLEAN & REBUILD ALL VHOSTS WITH SSL");
-            sb.AppendLine("# ============================================");
-            sb.AppendLine();
-            sb.AppendLine($"$openssl   = \"{opensslExe}\"");
-            sb.AppendLine($"$opensslCfg = \"{opensslCfg}\"");
-            sb.AppendLine($"$apacheVhosts = \"{apacheVhostPath}\"");
-            sb.AppendLine($"$sslFolder = \"{sslDir}\"");
-            sb.AppendLine();
-            sb.AppendLine("Write-Host \"`nCLEANING SSL DIRECTORY...\" -ForegroundColor Yellow");
-            sb.AppendLine("Remove-Item \"$sslFolder\\*\" -Force -Recurse");
-            sb.AppendLine("Write-Host \"SSL folder cleaned.\" -ForegroundColor Green");
-            sb.AppendLine();
-            sb.AppendLine("Write-Host \"`nRESETTING VHOSTS FILE...\" -ForegroundColor Yellow");
-            sb.AppendLine("Set-Content $apacheVhosts -Value \"\" -Encoding UTF8");
-            sb.AppendLine("Write-Host \"vhosts file cleared.\" -ForegroundColor Green");
-            sb.AppendLine();
-            sb.AppendLine();
-            sb.AppendLine("# =================================");
-            sb.AppendLine("#  DEFINE ALL HOSTS");
-            sb.AppendLine("# =================================");
-            sb.AppendLine("$sites = @(");
-            foreach (var (domain, root) in domains)
-            {
-                string dir = root.Replace("\\", "/");
-                sb.AppendLine($"    @{{ name=\"{domain}\";         dir=\"{dir}\" }}");
-            }
-            sb.AppendLine(")");
-            sb.AppendLine();
-            sb.AppendLine();
-            sb.AppendLine("# =================================");
-            sb.AppendLine("#  GENERATE SSL + VHOSTS");
-            sb.AppendLine("# =================================");
-            sb.AppendLine("foreach ($site in $sites) {");
-            sb.AppendLine();
-            sb.AppendLine("    $name = $site.name");
-            sb.AppendLine("    $dir  = $site.dir.Replace(\"\\\", \"/\")");
-            sb.AppendLine();
-            sb.AppendLine("    $cert = \"$sslFolder\\$name.crt\"");
-            sb.AppendLine("    $key  = \"$sslFolder\\$name.key\"");
-            sb.AppendLine();
-            sb.AppendLine("    Write-Host \"`nCreating SSL for $name ...\" -ForegroundColor Yellow");
-            sb.AppendLine();
-            sb.AppendLine("    # Generate ONLY if missing");
-            sb.AppendLine("    if (!(Test-Path $cert) -or !(Test-Path $key)) {");
-            sb.AppendLine("        & $openssl req -x509 -nodes -days 3650 -newkey rsa:2048 `");
-            sb.AppendLine("            -keyout $key -out $cert `");
-            sb.AppendLine("            -config $opensslCfg `");
-            sb.AppendLine("            -subj \"/CN=$name\"");
-            sb.AppendLine();
-            sb.AppendLine("        Write-Host \"SSL files created for $name\" -ForegroundColor Green");
-            sb.AppendLine("    } else {");
-            sb.AppendLine("        Write-Host \"SSL already exists for $name\" -ForegroundColor Cyan");
-            sb.AppendLine("    }");
-            sb.AppendLine();
-            sb.AppendLine("    # Add VirtualHost entry");
-            sb.AppendLine("    $entry = @\"");
-            sb.AppendLine("<VirtualHost *:443>");
-            sb.AppendLine("    ServerName $name");
-            sb.AppendLine();
-            sb.AppendLine("    DocumentRoot \"$dir\"");
-            sb.AppendLine("    <Directory \"$dir\">");
-            sb.AppendLine("        Options Indexes FollowSymLinks");
-            sb.AppendLine("        AllowOverride All");
-            sb.AppendLine("        Require all granted");
-            sb.AppendLine("    </Directory>");
-            sb.AppendLine();
-            sb.AppendLine("    SSLEngine on");
-            sb.AppendLine("    SSLCertificateFile \"$cert\"");
-            sb.AppendLine("    SSLCertificateKeyFile \"$key\"");
-            sb.AppendLine("</VirtualHost>");
-            sb.AppendLine();
-            sb.AppendLine("@\"");
-            sb.AppendLine();
-            sb.AppendLine("    Add-Content $apacheVhosts $entry -Encoding UTF8");
-            sb.AppendLine("    Write-Host \"Added vhost for $name\" -ForegroundColor Green");
-            sb.AppendLine("}");
-            sb.AppendLine();
-            sb.AppendLine();
-            sb.AppendLine("# -------------------------------");
-            sb.AppendLine("Write-Host \"`n=====================================\"");
-            sb.AppendLine("Write-Host \"ALL VIRTUAL HOSTS REBUILT SUCCESSFULLY!\"");
-            sb.AppendLine("Write-Host \"Restart Apache from WAMP tray to apply.\"");
-            sb.AppendLine("Write-Host \"=====================================`n\"");
+            string hostsPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "etc", "hosts");
+            string apacheLogsDir = Path.Combine(apacheDir, "logs");
+            string? serviceName = ApacheService.DiscoverServiceName();
 
-            // Save script
-            string scriptPath = Path.Combine(sslDir, "generate_ssl.ps1");
-            File.WriteAllText(scriptPath, sb.ToString());
-
-            // Run PowerShell as admin and capture output
+            buttonGenerateSSL.Enabled = false;
             richTextBoxLog.Clear();
-            richTextBoxLog.AppendText("Running SSL generation script...\n");
+            Log($"openssl: {opensslExe}");
+            Log($"vhosts:  {vhostsPath}");
+            Log($"sslDir:  {sslDir}");
+            Log($"service: {serviceName ?? "(not found — Apache restart will be skipped)"}");
+            Log("");
 
-            var psi = new ProcessStartInfo
-            {
-                FileName = "powershell.exe",
-                Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                Verb = "runas",
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true
-            };
+            string? vhostsBackup = null;
+            string? hostsBackup = null;
+            bool restartedOk = false;
 
             try
             {
-                using (var process = Process.Start(psi))
+                await Task.Run(() =>
                 {
-                    string output = await process.StandardOutput.ReadToEndAsync();
-                    string error = await process.StandardError.ReadToEndAsync();
-                    process.WaitForExit();
+                    vhostsBackup = vhostsPath + ".bak." + DateTime.Now.ToString("yyyyMMddHHmmss");
+                    File.Copy(vhostsPath, vhostsBackup, overwrite: true);
+                    Log($"Backed up vhosts -> {vhostsBackup}");
 
-                    richTextBoxLog.AppendText(output);
-                    if (!string.IsNullOrWhiteSpace(error))
-                        richTextBoxLog.AppendText("\nERRORS:\n" + error);
-                }
+                    if (File.Exists(hostsPath))
+                    {
+                        hostsBackup = Path.Combine(Path.GetTempPath(),
+                            "wampssl-hosts.bak." + DateTime.Now.ToString("yyyyMMddHHmmss"));
+                        File.Copy(hostsPath, hostsBackup, overwrite: true);
+                        Log($"Backed up hosts -> {hostsBackup}");
+                    }
+                    Log("");
+
+                    var (caCert, caKey) = CertManager.EnsureRootCa(sslDir, opensslExe, Log);
+                    CertManager.InstallRootCa(caCert, Log);
+                    Log("");
+
+                    foreach (var (domain, _) in sites)
+                        CertManager.EnsureDomainCert(domain, sslDir, opensslExe, caCert, caKey, Log);
+                    Log("");
+
+                    string existing = File.ReadAllText(vhostsPath);
+                    string merged = VhostsBuilder.Merge(existing, sites, sslDir);
+                    File.WriteAllText(vhostsPath, merged);
+                    Log($"Merged vhosts -> {vhostsPath}");
+
+                    HostsFileManager.SyncEntries(sites.Select(s => s.Domain), Log);
+                    Log("");
+
+                    Log("Validating Apache config (httpd -t)...");
+                    if (!RunHttpdCheck(httpdExe, apacheDir, out string httpdMsg))
+                        throw new InvalidOperationException("httpd -t failed: " + httpdMsg);
+                    Log("httpd -t: " + httpdMsg);
+                    Log("");
+
+                    if (serviceName is not null)
+                    {
+                        ApacheService.Restart(serviceName, apacheLogsDir, Log);
+                        restartedOk = true;
+                        Log("");
+                        var results = HttpsVerifier.Verify(sites.Select(s => s.Domain), Log);
+                        var failed = results.Where(r => !r.Ok).ToList();
+                        if (failed.Count > 0)
+                        {
+                            Log("");
+                            Log($"WARNING: {failed.Count} domain(s) did not respond over HTTPS:");
+                            foreach (var f in failed) Log($"  {f.Domain}: {f.Error}");
+                            Log("(config is in place but check Apache error.log and your app)");
+                        }
+                    }
+                    else
+                    {
+                        Log("Service not found — restart Apache manually from the WAMP tray.");
+                    }
+                });
+
+                Log("");
+                Log("DONE.");
             }
             catch (Exception ex)
             {
-                richTextBoxLog.AppendText($"Error: {ex.Message}\n");
+                Log("");
+                Log("ERROR: " + ex.Message);
+                if (ex.InnerException != null) Log("  Inner: " + ex.InnerException.Message);
+
+                if (vhostsBackup != null || hostsBackup != null)
+                {
+                    Log("");
+                    Log("Rolling back...");
+                    try
+                    {
+                        if (vhostsBackup != null && File.Exists(vhostsBackup))
+                        {
+                            File.Copy(vhostsBackup, vhostsPath, overwrite: true);
+                            Log($"  Restored {vhostsPath}");
+                        }
+                        if (hostsBackup != null && File.Exists(hostsBackup))
+                        {
+                            File.Copy(hostsBackup, hostsPath, overwrite: true);
+                            Log($"  Restored {hostsPath}");
+                        }
+                        if (serviceName is not null && restartedOk)
+                        {
+                            ApacheService.Restart(serviceName, apacheLogsDir, Log);
+                        }
+                        Log("Rollback complete.");
+                    }
+                    catch (Exception rex)
+                    {
+                        Log("Rollback FAILED: " + rex.Message);
+                        Log($"Manual restore: copy {vhostsBackup} over {vhostsPath}, copy {hostsBackup} over {hostsPath}.");
+                    }
+                }
             }
+            finally
+            {
+                buttonGenerateSSL.Enabled = true;
+            }
+        }
+
+        private static bool RunHttpdCheck(string httpdExe, string apacheDir, out string message)
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = httpdExe,
+                WorkingDirectory = apacheDir,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            psi.ArgumentList.Add("-t");
+            using var p = Process.Start(psi)!;
+            string err = p.StandardError.ReadToEnd();
+            string @out = p.StandardOutput.ReadToEnd();
+            p.WaitForExit();
+            message = (err + @out).Trim();
+            return p.ExitCode == 0;
         }
     }
 }

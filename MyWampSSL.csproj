@@ -8,10 +8,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <StartupObject>MyWampSSL.Program</StartupObject>
     <ApplicationIcon>ssl-certificated_icon-icons.com_72184.ico</ApplicationIcon>
+    <DefaultItemExcludes>$(DefaultItemExcludes);LiveTest\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <Content Include="ssl-certificated_icon-icons.com_72184.ico" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.0" />
   </ItemGroup>
 
   <ItemGroup>
