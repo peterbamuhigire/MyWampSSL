@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
@@ -117,6 +118,63 @@ namespace MyWampSSL
             }
         }
 
+        // Resolve OpenSSL executable path. Search common WAMP locations, PATH, and known install locations.
+        private string ResolveOpenSslPath(string wampPath)
+        {
+            // 1) Check typical WAMP apache bin folder (uses the textBoxApacheVersion content)
+            if (!string.IsNullOrWhiteSpace(wampPath) && Directory.Exists(wampPath) && !string.IsNullOrWhiteSpace(textBoxApacheVersion.Text))
+            {
+                try
+                {
+                    string apacheFolderName = "apache" + textBoxApacheVersion.Text; // matches your folder naming style
+                    string candidate = Path.Combine(wampPath, "bin", "apache", apacheFolderName, "bin", "openssl.exe");
+                    if (File.Exists(candidate))
+                        return candidate;
+                }
+                catch { /* ignore and continue searching */ }
+            }
+
+            // 2) Search entire WAMP tree (fast exit on first match)
+            if (!string.IsNullOrWhiteSpace(wampPath) && Directory.Exists(wampPath))
+            {
+                try
+                {
+                    var found = Directory.EnumerateFiles(wampPath, "openssl.exe", SearchOption.AllDirectories).FirstOrDefault();
+                    if (!string.IsNullOrEmpty(found))
+                        return found;
+                }
+                catch { /* may throw on unauthorized dirs - ignore */ }
+            }
+
+            // 3) Check PATH environment variable
+            var paths = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var p in paths)
+            {
+                try
+                {
+                    var candidate = Path.Combine(p.Trim(), "openssl.exe");
+                    if (File.Exists(candidate))
+                        return candidate;
+                }
+                catch { }
+            }
+
+            // 4) Check common OpenSSL install locations
+            var common = new[]
+            {
+                @"C:\Program Files\OpenSSL-Win64\bin\openssl.exe",
+                @"C:\Program Files\OpenSSL-Win32\bin\openssl.exe",
+                @"C:\OpenSSL-Win64\bin\openssl.exe",
+                @"C:\OpenSSL-Win32\bin\openssl.exe",
+                @"C:\Program Files\Git\usr\bin\openssl.exe"
+            };
+            foreach (var c in common)
+                if (File.Exists(c))
+                    return c;
+
+            return null;
+        }
+
         // Add validation before running SSL generation
         private async void buttonGenerateSSL_Click(object sender, EventArgs e)
         {
@@ -132,8 +190,8 @@ namespace MyWampSSL
             {
                 if (!row.IsNewRow)
                 {
-                    string domain = row.Cells["DomainName"].Value?.ToString();
-                    string root = row.Cells["DocumentRoot"].Value?.ToString();
+                    string domain = row.Cells[0].Value?.ToString();
+                    string root = row.Cells[1].Value?.ToString();
                     if (!string.IsNullOrWhiteSpace(domain) && !string.IsNullOrWhiteSpace(root))
                         domains.Add((domain, root));
                 }
@@ -147,10 +205,10 @@ namespace MyWampSSL
 
             // Check for existing domain entries in WAMP
             string wampPath = textBoxWampPath.Text;
-            string apacheVhostPath = Path.Combine(wampPath, "bin", "apache", "apache2.4.54", "conf", "extra", "httpd-vhosts.conf"); // Adjust version as needed
+            string apacheVhostPath = Path.Combine(wampPath, "bin", "apache", "apache"+textBoxApacheVersion.Text, "conf", "extra", "httpd-vhosts.conf"); // Adjust version as needed
             if (!File.Exists(apacheVhostPath))
             {
-                MessageBox.Show("Could not find Apache vhosts file.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Could not find Apache vhosts file." + apacheVhostPath, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -197,46 +255,137 @@ namespace MyWampSSL
                 File.WriteAllLines(apacheVhostPath, newLines);
             }
 
+            // Resolve openssl location
+            string opensslExe = ResolveOpenSslPath(wampPath);
+            if (string.IsNullOrEmpty(opensslExe))
+            {
+                MessageBox.Show(
+                    "OpenSSL executable not found. Please ensure openssl.exe is available in one of the following locations:\n\n" +
+                    "- Inside WAMP's Apache bin directory (e.g., WAMP\\bin\\apache\\apacheX.X.X\\bin)\n" +
+                    "- In a directory listed in your system's PATH environment variable.\n" +
+                    "- In a standard installation folder (e.g., C:\\Program Files\\OpenSSL-Win64\\bin)\n\n" +
+                    "Please install OpenSSL or configure your WAMP installation correctly.",
+                    "OpenSSL Not Found",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return;
+            }
+
+            // Find openssl.cnf
+            string opensslCfg = null;
+            string opensslDir = Path.GetDirectoryName(opensslExe);
+            var confPaths = new[]
+            {
+                Path.Combine(opensslDir, "openssl.cnf"),
+                Path.Combine(opensslDir, "..", "openssl.cnf"),
+                Path.Combine(opensslDir, "..", "conf", "openssl.cnf"),
+                Path.Combine(opensslDir, "..", "ssl", "openssl.cnf"),
+                Path.Combine(opensslDir, "..", "..", "ssl", "openssl.cnf")
+            };
+            foreach (var path in confPaths)
+            {
+                if (File.Exists(path))
+                {
+                    opensslCfg = path;
+                    break;
+                }
+            }
+            if (string.IsNullOrEmpty(opensslCfg))
+            {
+                MessageBox.Show("Could not find openssl.cnf configuration file.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
             // Paths
             string sslDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WampSSL");
             Directory.CreateDirectory(sslDir);
-            string rootKey = Path.Combine(sslDir, "WampLocalRootCA.key");
-            string rootCert = Path.Combine(sslDir, "WampLocalRootCA.pem");
 
             // Build PowerShell script
             var sb = new StringBuilder();
-            sb.AppendLine("$ErrorActionPreference = 'Stop'");
-            sb.AppendLine($"$sslDir = \"{sslDir}\"");
-            sb.AppendLine("Set-Location $sslDir");
-
-            // Stage 1: Create Root CA
-            sb.AppendLine("if (!(Test-Path 'WampLocalRootCA.key')) {");
-            sb.AppendLine("  Write-Output 'Generating Root CA private key...'");
-            sb.AppendLine("  openssl genrsa -out WampLocalRootCA.key 4096");
-            sb.AppendLine("}");
-            sb.AppendLine("if (!(Test-Path 'WampLocalRootCA.pem')) {");
-            sb.AppendLine("  Write-Output 'Generating Root CA certificate...'");
-            sb.AppendLine("  openssl req -x509 -new -nodes -key WampLocalRootCA.key -sha256 -days 3650 -out WampLocalRootCA.pem -subj \"/C=US/ST=Local/L=Local/O=WampLocalCA/CN=WampLocalCA\"");
-            sb.AppendLine("}");
-
-            // Stage 2: Trust Root CA
-            sb.AppendLine("Write-Output 'Importing Root CA certificate to Windows trust store...'");
-            sb.AppendLine("Import-Certificate -FilePath WampLocalRootCA.pem -CertStoreLocation Cert:\\LocalMachine\\Root | Out-Null");
-
-            // Stage 3: Issue certificates for each domain
+            sb.AppendLine("# ============================================");
+            sb.AppendLine("#  CLEAN & REBUILD ALL VHOSTS WITH SSL");
+            sb.AppendLine("# ============================================");
+            sb.AppendLine();
+            sb.AppendLine($"$openssl   = \"{opensslExe}\"");
+            sb.AppendLine($"$opensslCfg = \"{opensslCfg}\"");
+            sb.AppendLine($"$apacheVhosts = \"{apacheVhostPath}\"");
+            sb.AppendLine($"$sslFolder = \"{sslDir}\"");
+            sb.AppendLine();
+            sb.AppendLine("Write-Host \"`nCLEANING SSL DIRECTORY...\" -ForegroundColor Yellow");
+            sb.AppendLine("Remove-Item \"$sslFolder\\*\" -Force -Recurse");
+            sb.AppendLine("Write-Host \"SSL folder cleaned.\" -ForegroundColor Green");
+            sb.AppendLine();
+            sb.AppendLine("Write-Host \"`nRESETTING VHOSTS FILE...\" -ForegroundColor Yellow");
+            sb.AppendLine("Set-Content $apacheVhosts -Value \"\" -Encoding UTF8");
+            sb.AppendLine("Write-Host \"vhosts file cleared.\" -ForegroundColor Green");
+            sb.AppendLine();
+            sb.AppendLine();
+            sb.AppendLine("# =================================");
+            sb.AppendLine("#  DEFINE ALL HOSTS");
+            sb.AppendLine("# =================================");
+            sb.AppendLine("$sites = @(");
             foreach (var (domain, root) in domains)
             {
-                string domainKey = $"{domain}.key";
-                string domainCsr = $"{domain}.csr";
-                string domainCrt = $"{domain}.crt";
-                sb.AppendLine($"Write-Output 'Generating private key for {domain}...'");
-                sb.AppendLine($"openssl genrsa -out \"{domainKey}\" 2048");
-                sb.AppendLine($"Write-Output 'Generating CSR for {domain}...'");
-                sb.AppendLine($"openssl req -new -key \"{domainKey}\" -out \"{domainCsr}\" -subj \"/C=US/ST=Local/L=Local/O=WampLocalCA/CN={domain}\"");
-                sb.AppendLine($"Write-Output 'Signing certificate for {domain}...'");
-                sb.AppendLine($"openssl x509 -req -in \"{domainCsr}\" -CA WampLocalRootCA.pem -CAkey WampLocalRootCA.key -CAcreateserial -out \"{domainCrt}\" -days 825 -sha256");
+                string dir = root.Replace("\\", "/");
+                sb.AppendLine($"    @{{ name=\"{domain}\";         dir=\"{dir}\" }}");
             }
-            sb.AppendLine("Write-Output 'All certificates generated.'");
+            sb.AppendLine(")");
+            sb.AppendLine();
+            sb.AppendLine();
+            sb.AppendLine("# =================================");
+            sb.AppendLine("#  GENERATE SSL + VHOSTS");
+            sb.AppendLine("# =================================");
+            sb.AppendLine("foreach ($site in $sites) {");
+            sb.AppendLine();
+            sb.AppendLine("    $name = $site.name");
+            sb.AppendLine("    $dir  = $site.dir.Replace(\"\\\", \"/\")");
+            sb.AppendLine();
+            sb.AppendLine("    $cert = \"$sslFolder\\$name.crt\"");
+            sb.AppendLine("    $key  = \"$sslFolder\\$name.key\"");
+            sb.AppendLine();
+            sb.AppendLine("    Write-Host \"`nCreating SSL for $name ...\" -ForegroundColor Yellow");
+            sb.AppendLine();
+            sb.AppendLine("    # Generate ONLY if missing");
+            sb.AppendLine("    if (!(Test-Path $cert) -or !(Test-Path $key)) {");
+            sb.AppendLine("        & $openssl req -x509 -nodes -days 3650 -newkey rsa:2048 `");
+            sb.AppendLine("            -keyout $key -out $cert `");
+            sb.AppendLine("            -config $opensslCfg `");
+            sb.AppendLine("            -subj \"/CN=$name\"");
+            sb.AppendLine();
+            sb.AppendLine("        Write-Host \"SSL files created for $name\" -ForegroundColor Green");
+            sb.AppendLine("    } else {");
+            sb.AppendLine("        Write-Host \"SSL already exists for $name\" -ForegroundColor Cyan");
+            sb.AppendLine("    }");
+            sb.AppendLine();
+            sb.AppendLine("    # Add VirtualHost entry");
+            sb.AppendLine("    $entry = @\"");
+            sb.AppendLine("<VirtualHost *:443>");
+            sb.AppendLine("    ServerName $name");
+            sb.AppendLine();
+            sb.AppendLine("    DocumentRoot \"$dir\"");
+            sb.AppendLine("    <Directory \"$dir\">");
+            sb.AppendLine("        Options Indexes FollowSymLinks");
+            sb.AppendLine("        AllowOverride All");
+            sb.AppendLine("        Require all granted");
+            sb.AppendLine("    </Directory>");
+            sb.AppendLine();
+            sb.AppendLine("    SSLEngine on");
+            sb.AppendLine("    SSLCertificateFile \"$cert\"");
+            sb.AppendLine("    SSLCertificateKeyFile \"$key\"");
+            sb.AppendLine("</VirtualHost>");
+            sb.AppendLine();
+            sb.AppendLine("@\"");
+            sb.AppendLine();
+            sb.AppendLine("    Add-Content $apacheVhosts $entry -Encoding UTF8");
+            sb.AppendLine("    Write-Host \"Added vhost for $name\" -ForegroundColor Green");
+            sb.AppendLine("}");
+            sb.AppendLine();
+            sb.AppendLine();
+            sb.AppendLine("# -------------------------------");
+            sb.AppendLine("Write-Host \"`n=====================================\"");
+            sb.AppendLine("Write-Host \"ALL VIRTUAL HOSTS REBUILT SUCCESSFULLY!\"");
+            sb.AppendLine("Write-Host \"Restart Apache from WAMP tray to apply.\"");
+            sb.AppendLine("Write-Host \"=====================================`n\"");
 
             // Save script
             string scriptPath = Path.Combine(sslDir, "generate_ssl.ps1");
