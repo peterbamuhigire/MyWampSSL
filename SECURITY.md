@@ -27,7 +27,7 @@ Instead, report privately using one of:
 
 1. **GitHub private advisory** (preferred) — go to the repository's
    **Security → Report a vulnerability** tab to open a private draft advisory.
-2. **Email** — peter.bamuhigire@gmail.com with the subject line
+2. **Email** — peter@techguypeter.com with the subject line
    `[SECURITY] WAMP SSL Automator`.
 
 Please include:
