@@ -187,6 +187,21 @@ No. It's designed for local development. Production sites should use a public CA
 
 ---
 
+## About the author & contact
+
+WAMP SSL Automator is built and maintained by **Peter Bamuhigire** (Tech Guy Peter) — a developer who got tired of clicking through certificate warnings and decided to fix it once, properly, for everyone.
+
+Questions, feedback, consulting, or just want to say the tool saved you an afternoon? Get in touch:
+
+- 🌐 Website: [www.techguypeter.com](https://www.techguypeter.com)
+- ✉️ Email: [peter@techguypeter.com](mailto:peter@techguypeter.com)
+- 💬 WhatsApp: [+256 784 464 178](https://wa.me/256784464178)
+- 🐙 GitHub: [github.com/peterbamuhigire/MyWampSSL](https://github.com/peterbamuhigire/MyWampSSL)
+
+For bugs and feature requests, the [GitHub issue tracker](https://github.com/peterbamuhigire/MyWampSSL/issues) is the fastest way to be heard. For security issues, please follow the private disclosure process in `SECURITY.md`.
+
+---
+
 ## Final call to action
 
 Stop fighting certificate warnings. Stop hand-editing config files and hoping Apache restarts. Get trusted local HTTPS on your WAMP sites in one click — and get back to building.
