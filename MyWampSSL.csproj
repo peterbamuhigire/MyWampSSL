@@ -9,6 +9,18 @@
     <StartupObject>MyWampSSL.Program</StartupObject>
     <ApplicationIcon>ssl-certificated_icon-icons.com_72184.ico</ApplicationIcon>
     <DefaultItemExcludes>$(DefaultItemExcludes);LiveTest\**</DefaultItemExcludes>
+
+    <Product>WAMP SSL Automator</Product>
+    <AssemblyTitle>WAMP SSL Automator</AssemblyTitle>
+    <Company>Peter Bamuhigire</Company>
+    <Authors>Peter Bamuhigire</Authors>
+    <Description>One-click trusted local HTTPS for WampServer: local Root CA, per-domain certificates, Apache vhost merge, hosts file, restart, and verification.</Description>
+    <Copyright>Copyright (c) 2026 Peter Bamuhigire</Copyright>
+    <PackageProjectUrl>https://github.com/peterbamuhigire/MyWampSSL</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/peterbamuhigire/MyWampSSL</RepositoryUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <!-- Default version; release builds override via -p:Version=x.y.z -->
+    <Version>1.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
