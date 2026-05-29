@@ -29,6 +29,7 @@ The whole pipeline runs on a background thread, streaming log lines to the UI in
 - **Backups + rollback.** Every run backs up vhosts and hosts; failures trigger automatic restoration and a service restart.
 - **End-to-end verification.** After restart, each domain is fetched over HTTPS to confirm the chain is trusted and Apache is serving.
 - **Auto-detect.** WAMP install path (`C:\wamp64` or `C:\wamp`) and Apache version (parsed from `httpd -v`) are detected on form load.
+- **Bilingual (English / French).** A compact `EN | FR` toggle in the top-right switches the entire UI — labels, buttons, dialogs, message boxes, and the live pipeline log — instantly, no restart. English is the default; your choice is remembered in `%AppData%\WampSSL\language.txt`. Adding another language is a single dictionary in `Localization.cs`.
 
 ## Prerequisites
 
@@ -45,6 +46,8 @@ The whole pipeline runs on a background thread, streaming log lines to the UI in
 4. **Add domains.** Click *Add Domain*, enter the hostname (e.g. `myapp.peter`) and document root (e.g. `C:\wamp64\www\myapp\public`). Repeat for as many sites as you want.
 5. **Click *Generate SSL Configuration*.** Watch the log. You're done when you see `Verification: N/N OK`.
 
+> **Language:** use the `EN | FR` toggle in the top-right corner to switch the whole interface between English and French at any time. The setting is remembered between sessions.
+
 If you want to remove a domain, take it out of the grid and re-run — its WampSSL-managed vhost block and hosts entry will be cleanly removed on the next merge. (Its cert files stay on disk; delete them from `%AppData%\WampSSL\` if you want them gone.)
 
 ## Repo layout
@@ -58,6 +61,8 @@ If you want to remove a domain, take it out of the grid and re-run — its WampS
 | `ApacheService.cs` | `wampapache*` service discovery + restart with polling and error-log tail on failure. |
 | `HttpsVerifier.cs` | Per-domain HTTPS GET via default Windows trust chain. |
 | `DomainDialog.cs` | Small modal for adding `(domain, docroot)` rows. |
+| `Localization.cs` | `Loc` string table (English + French), language persistence, culture switching, and the `LanguageChanged` event. |
+| `LanguageSwitcher.cs` | The themed `EN / FR` segmented toggle control. |
 | `Program.cs` | WinForms entry point. |
 | `LiveTest/` | Standalone console driver that exercises the same helpers headlessly (admin-elevated). Useful for regression and CI. |
 
