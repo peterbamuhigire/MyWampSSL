@@ -12,6 +12,16 @@ namespace MyWampSSL
         public DomainDialog()
         {
             InitializeComponent();
+            ApplyLanguage();
+        }
+
+        private void ApplyLanguage()
+        {
+            this.Text = Loc.T("dlg.addDomain.title");
+            this.labelDomain.Text = Loc.T("dlg.domainName");
+            this.labelRoot.Text = Loc.T("dlg.docRoot");
+            this.buttonOK.Text = Loc.T("btn.ok");
+            this.buttonCancel.Text = Loc.T("btn.cancel");
         }
 
         private void InitializeComponent()
@@ -92,14 +102,14 @@ namespace MyWampSSL
             if (string.IsNullOrWhiteSpace(textBoxDomain.Text) ||
                 !System.Text.RegularExpressions.Regex.IsMatch(textBoxDomain.Text, @"^[a-zA-Z0-9.-]+$"))
             {
-                MessageBox.Show("Invalid domain name. Only letters, numbers, dots, and hyphens are allowed.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Loc.T("msg.invalidDomain"), Loc.T("msg.validationTitle"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 this.DialogResult = DialogResult.None;
                 return;
             }
             // Validate document root
             if (string.IsNullOrWhiteSpace(textBoxRoot.Text) || !Directory.Exists(textBoxRoot.Text))
             {
-                MessageBox.Show("Please select a valid document root folder.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Loc.T("msg.invalidDocRoot"), Loc.T("msg.validationTitle"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 this.DialogResult = DialogResult.None;
                 return;
             }

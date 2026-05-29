@@ -22,6 +22,23 @@ namespace MyWampSSL
 
             textBoxWampPath.TextChanged += (_, _) => textBoxApacheVersion.Text = GetApacheVersion();
             Load += Form1_Load;
+
+            ApplyLanguage();
+            Loc.LanguageChanged += ApplyLanguage;
+        }
+
+        private void ApplyLanguage()
+        {
+            Text = Loc.T("app.title");
+            groupBoxConfig.Text = Loc.T("group.config");
+            labelWampPath.Text = Loc.T("label.wampPath");
+            labelApacheVersion.Text = Loc.T("label.apacheVer");
+            groupBoxDomains.Text = Loc.T("group.domains");
+            dataGridViewTextBoxColumn1.HeaderText = Loc.T("col.domain");
+            dataGridViewTextBoxColumn2.HeaderText = Loc.T("col.docRoot");
+            buttonAddDomain.Text = Loc.T("btn.addDomain");
+            buttonRemoveDomain.Text = Loc.T("btn.removeDomain");
+            buttonGenerateSSL.Text = Loc.T("btn.generate");
         }
 
         private void Form1_Load(object? sender, EventArgs e)
@@ -152,7 +169,7 @@ namespace MyWampSSL
             string wampPath = textBoxWampPath.Text?.Trim() ?? "";
             if (string.IsNullOrEmpty(wampPath) || !Directory.Exists(wampPath))
             {
-                MessageBox.Show("Please select a valid WAMP path.", "Validation Error",
+                MessageBox.Show(Loc.T("msg.invalidWamp"), Loc.T("msg.validationTitle"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
@@ -169,7 +186,7 @@ namespace MyWampSSL
 
             if (sites.Count == 0)
             {
-                MessageBox.Show("Add at least one domain.", "Validation Error",
+                MessageBox.Show(Loc.T("msg.noDomains"), Loc.T("msg.validationTitle"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
@@ -182,8 +199,8 @@ namespace MyWampSSL
             }
             if (string.IsNullOrEmpty(apacheVersion))
             {
-                MessageBox.Show("Could not detect Apache version from WAMP path.",
-                    "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Loc.T("msg.noApacheVer"),
+                    Loc.T("msg.validationTitle"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -192,7 +209,7 @@ namespace MyWampSSL
             string httpdExe   = Path.Combine(apacheDir, "bin", "httpd.exe");
             if (!File.Exists(vhostsPath))
             {
-                MessageBox.Show("Apache vhosts file not found:\n" + vhostsPath, "Validation Error",
+                MessageBox.Show(Loc.T("msg.noVhosts") + "\n" + vhostsPath, Loc.T("msg.validationTitle"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
@@ -200,8 +217,8 @@ namespace MyWampSSL
             string? opensslExe = ResolveOpenSslPath(wampPath, apacheVersion);
             if (opensslExe is null)
             {
-                MessageBox.Show("openssl.exe not found in WAMP, PATH, or common install locations.",
-                    "OpenSSL Not Found", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Loc.T("msg.opensslMissing"),
+                    Loc.T("msg.opensslTitle"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -217,10 +234,10 @@ namespace MyWampSSL
 
             buttonGenerateSSL.Enabled = false;
             richTextBoxLog.Clear();
-            Log($"openssl: {opensslExe}");
-            Log($"vhosts:  {vhostsPath}");
-            Log($"sslDir:  {sslDir}");
-            Log($"service: {serviceName ?? "(not found — Apache restart will be skipped)"}");
+            Log(Loc.F("log.openssl", opensslExe));
+            Log(Loc.F("log.vhosts", vhostsPath));
+            Log(Loc.F("log.sslDir", sslDir));
+            Log(Loc.F("log.service", serviceName ?? Loc.T("log.serviceNotFound")));
             Log("");
 
             string? vhostsBackup = null;
@@ -233,14 +250,14 @@ namespace MyWampSSL
                 {
                     vhostsBackup = vhostsPath + ".bak." + DateTime.Now.ToString("yyyyMMddHHmmss");
                     File.Copy(vhostsPath, vhostsBackup, overwrite: true);
-                    Log($"Backed up vhosts -> {vhostsBackup}");
+                    Log(Loc.F("log.backedUpVhosts", vhostsBackup));
 
                     if (File.Exists(hostsPath))
                     {
                         hostsBackup = Path.Combine(Path.GetTempPath(),
                             "wampssl-hosts.bak." + DateTime.Now.ToString("yyyyMMddHHmmss"));
                         File.Copy(hostsPath, hostsBackup, overwrite: true);
-                        Log($"Backed up hosts -> {hostsBackup}");
+                        Log(Loc.F("log.backedUpHosts", hostsBackup));
                     }
                     Log("");
 
@@ -255,15 +272,15 @@ namespace MyWampSSL
                     string existing = File.ReadAllText(vhostsPath);
                     string merged = VhostsBuilder.Merge(existing, sites, sslDir);
                     File.WriteAllText(vhostsPath, merged);
-                    Log($"Merged vhosts -> {vhostsPath}");
+                    Log(Loc.F("log.mergedVhosts", vhostsPath));
 
                     HostsFileManager.SyncEntries(sites.Select(s => s.Domain), Log);
                     Log("");
 
-                    Log("Validating Apache config (httpd -t)...");
+                    Log(Loc.T("log.validating"));
                     if (!RunHttpdCheck(httpdExe, apacheDir, out string httpdMsg))
                         throw new InvalidOperationException("httpd -t failed: " + httpdMsg);
-                    Log("httpd -t: " + httpdMsg);
+                    Log(Loc.F("log.httpdResult", httpdMsg));
                     Log("");
 
                     if (serviceName is not null)
@@ -276,52 +293,52 @@ namespace MyWampSSL
                         if (failed.Count > 0)
                         {
                             Log("");
-                            Log($"WARNING: {failed.Count} domain(s) did not respond over HTTPS:");
-                            foreach (var f in failed) Log($"  {f.Domain}: {f.Error}");
-                            Log("(config is in place but check Apache error.log and your app)");
+                            Log(Loc.F("log.httpsWarn", failed.Count));
+                            foreach (var f in failed) Log(Loc.F("log.httpsFailLine", f.Domain, f.Error));
+                            Log(Loc.T("log.httpsCheckApp"));
                         }
                     }
                     else
                     {
-                        Log("Service not found — restart Apache manually from the WAMP tray.");
+                        Log(Loc.T("log.serviceNotFoundManual"));
                     }
                 });
 
                 Log("");
-                Log("DONE.");
+                Log(Loc.T("log.done"));
             }
             catch (Exception ex)
             {
                 Log("");
-                Log("ERROR: " + ex.Message);
-                if (ex.InnerException != null) Log("  Inner: " + ex.InnerException.Message);
+                Log(Loc.F("log.error", ex.Message));
+                if (ex.InnerException != null) Log(Loc.F("log.inner", ex.InnerException.Message));
 
                 if (vhostsBackup != null || hostsBackup != null)
                 {
                     Log("");
-                    Log("Rolling back...");
+                    Log(Loc.T("log.rollingBack"));
                     try
                     {
                         if (vhostsBackup != null && File.Exists(vhostsBackup))
                         {
                             File.Copy(vhostsBackup, vhostsPath, overwrite: true);
-                            Log($"  Restored {vhostsPath}");
+                            Log(Loc.F("log.restored", vhostsPath));
                         }
                         if (hostsBackup != null && File.Exists(hostsBackup))
                         {
                             File.Copy(hostsBackup, hostsPath, overwrite: true);
-                            Log($"  Restored {hostsPath}");
+                            Log(Loc.F("log.restored", hostsPath));
                         }
                         if (serviceName is not null && restartedOk)
                         {
                             ApacheService.Restart(serviceName, apacheLogsDir, Log);
                         }
-                        Log("Rollback complete.");
+                        Log(Loc.T("log.rollbackComplete"));
                     }
                     catch (Exception rex)
                     {
-                        Log("Rollback FAILED: " + rex.Message);
-                        Log($"Manual restore: copy {vhostsBackup} over {vhostsPath}, copy {hostsBackup} over {hostsPath}.");
+                        Log(Loc.F("log.rollbackFailed", rex.Message));
+                        Log(Loc.F("log.manualRestore", vhostsBackup!, vhostsPath, hostsBackup!, hostsPath));
                     }
                 }
             }

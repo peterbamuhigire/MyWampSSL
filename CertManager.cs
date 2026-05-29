@@ -23,11 +23,11 @@ public static class CertManager
 
         if (File.Exists(caCert) && File.Exists(caKey))
         {
-            log("Root CA already exists");
+            log(Loc.T("log.ca.exists"));
             return (caCert, caKey);
         }
 
-        log($"Generating Root CA at {caCert}");
+        log(Loc.F("log.ca.generating", caCert));
         string? cnf = FindOpensslCnf(opensslExe);
         var args = new List<string> { "req", "-x509", "-newkey", "rsa:4096", "-sha256", "-days", "3650", "-nodes",
             "-keyout", caKey, "-out", caCert,
@@ -35,8 +35,8 @@ public static class CertManager
         if (cnf is not null) { args.Add("-config"); args.Add(cnf); }
         RunOpenssl(opensslExe, args.ToArray(), sslDir, log);
 
-        log($"Wrote {caCert}");
-        log($"Wrote {caKey}");
+        log(Loc.F("log.wrote", caCert));
+        log(Loc.F("log.wrote", caKey));
         return (caCert, caKey);
     }
 
@@ -52,11 +52,11 @@ public static class CertManager
         var found = store.Certificates.Find(X509FindType.FindByThumbprint, cert.Thumbprint, false);
         if (found.Count > 0)
         {
-            log($"Root CA already trusted (thumbprint {cert.Thumbprint})");
+            log(Loc.F("log.ca.trusted", cert.Thumbprint));
             return false;
         }
 
-        log("Installing Root CA into LocalMachine\\Root");
+        log(Loc.T("log.ca.installing"));
         store.Add(cert);
         return true;
     }
@@ -90,7 +90,7 @@ public static class CertManager
                 if (string.Equals(existing.Issuer, ca.Subject, StringComparison.Ordinal)
                     && existing.NotAfter.ToUniversalTime() > DateTime.UtcNow.AddDays(30))
                 {
-                    log($"Certificate for {domain} still valid until {existing.NotAfter:yyyy-MM-dd} — skipping");
+                    log(Loc.F("log.cert.valid", domain, existing.NotAfter.ToString("yyyy-MM-dd")));
                     return;
                 }
             }
@@ -99,13 +99,13 @@ public static class CertManager
             }
         }
 
-        log($"Issuing certificate for {domain}");
+        log(Loc.F("log.cert.issuing", domain));
 
         RunOpenssl(opensslExe, new[]
         {
             "genrsa", "-out", keyPath, "2048"
         }, sslDir, log);
-        log($"Wrote {keyPath}");
+        log(Loc.F("log.wrote", keyPath));
 
         string? csrCnf = FindOpensslCnf(opensslExe);
         var csrArgs = new List<string> { "req", "-new", "-key", keyPath, "-out", csrPath, "-subj", $"/CN={domain}" };
@@ -129,7 +129,7 @@ public static class CertManager
                 "-sha256",
                 "-extfile", extPath
             }, sslDir, log);
-            log($"Wrote {crtPath}");
+            log(Loc.F("log.wrote", crtPath));
         }
         finally
         {

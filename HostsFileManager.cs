@@ -46,16 +46,16 @@ public static class HostsFileManager
             int after = endIdx + 1;
             if (after < lines.Length && lines[after].Length == 0) after++;
             for (int i = after; i < lines.Length; i++) preserved.Add(lines[i]);
-            log("Hosts file: removed existing WampSSL block");
+            log(Loc.T("log.hosts.removed"));
         }
         else if (beginIdx >= 0 || endIdx >= 0)
         {
-            log("Hosts file: WARNING — found only one of the BEGIN/END markers; leaving existing content intact and appending a fresh block");
+            log(Loc.T("log.hosts.oneMarker"));
             preserved.AddRange(lines);
         }
         else
         {
-            log("Hosts file: no prior WampSSL block found");
+            log(Loc.T("log.hosts.noPrior"));
             preserved.AddRange(lines);
         }
 
@@ -66,10 +66,10 @@ public static class HostsFileManager
         HashSet<string> seen = new(StringComparer.Ordinal);
         foreach (string raw in domains)
         {
-            if (raw is null) { log("Hosts file: WARNING — skipping null domain entry"); continue; }
+            if (raw is null) { log(Loc.T("log.hosts.skipNull")); continue; }
             string d = raw.Trim().ToLowerInvariant();
-            if (d.Length == 0) { log("Hosts file: WARNING — skipping empty domain entry"); continue; }
-            if (!DomainRegex.IsMatch(d)) { log($"Hosts file: WARNING — skipping invalid domain '{raw}'"); continue; }
+            if (d.Length == 0) { log(Loc.T("log.hosts.skipEmpty")); continue; }
+            if (!DomainRegex.IsMatch(d)) { log(Loc.F("log.hosts.skipInvalid", raw)); continue; }
             if (seen.Add(d)) validDomains.Add(d);
         }
 
@@ -126,7 +126,7 @@ public static class HostsFileManager
             throw;
         }
 
-        log($"Hosts file: added {validDomains.Count} entries");
+        log(Loc.F("log.hosts.added", validDomains.Count));
         return validDomains.Count;
     }
 }

@@ -21,6 +21,7 @@
         private System.Windows.Forms.ProgressBar progressBar;
         private System.Windows.Forms.RichTextBox richTextBoxLog;
         private System.Windows.Forms.Button buttonBrowseWampPath;
+        private LanguageSwitcher languageSwitcher;
 
         /// <summary>
         ///  Clean up any resources being used.
@@ -59,6 +60,7 @@
             buttonGenerateSSL = new Button();
             progressBar = new ProgressBar();
             richTextBoxLog = new RichTextBox();
+            languageSwitcher = new LanguageSwitcher();
             groupBoxConfig.SuspendLayout();
             groupBoxDomains.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridViewDomains).BeginInit();
@@ -195,15 +197,22 @@
             richTextBoxLog.BackColor = Color.White;
             richTextBoxLog.Font = new Font("Consolas", 10F);
             richTextBoxLog.ForeColor = Color.Black;
-            richTextBoxLog.Location = new Point(410, 12);
+            richTextBoxLog.Location = new Point(410, 47);
             richTextBoxLog.Name = "richTextBoxLog";
             richTextBoxLog.ReadOnly = true;
-            richTextBoxLog.Size = new Size(378, 433);
+            richTextBoxLog.Size = new Size(378, 398);
             richTextBoxLog.TabIndex = 4;
             richTextBoxLog.Text = "";
-            // 
+            //
+            // languageSwitcher
+            //
+            languageSwitcher.Location = new Point(680, 13);
+            languageSwitcher.Name = "languageSwitcher";
+            languageSwitcher.Size = new Size(108, 28);
+            languageSwitcher.TabIndex = 5;
+            //
             // frmWampConfigurator
-            // 
+            //
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.LightSteelBlue;
@@ -213,11 +222,12 @@
             Controls.Add(buttonGenerateSSL);
             Controls.Add(progressBar);
             Controls.Add(richTextBoxLog);
+            Controls.Add(languageSwitcher);
             Icon = (Icon)resources.GetObject("$this.Icon");
             MaximizeBox = false;
             Name = "frmWampConfigurator";
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "WAMP SSL Configuration Automator";
+            Text = "WAMP SSL Automator";
             groupBoxConfig.ResumeLayout(false);
             groupBoxConfig.PerformLayout();
             groupBoxDomains.ResumeLayout(false);

@@ -22,7 +22,7 @@ public static class ApacheService
 
         if (sc.Status != ServiceControllerStatus.Stopped)
         {
-            log($"Stopping {serviceName}…");
+            log(Loc.F("log.svc.stopping", serviceName));
             try
             {
                 if (sc.Status != ServiceControllerStatus.StopPending)
@@ -35,10 +35,10 @@ public static class ApacheService
             {
                 throw BuildFailure(serviceName, "stop", ex, apacheLogsDir);
             }
-            log("Stopped.");
+            log(Loc.T("log.svc.stopped"));
         }
 
-        log($"Starting {serviceName}…");
+        log(Loc.F("log.svc.starting", serviceName));
         try
         {
             sc.Refresh();
@@ -52,7 +52,7 @@ public static class ApacheService
         {
             throw BuildFailure(serviceName, "start", ex, apacheLogsDir);
         }
-        log("Running.");
+        log(Loc.T("log.svc.running"));
     }
 
     private static InvalidOperationException BuildFailure(string name, string action, Exception ex, string? apacheLogsDir)

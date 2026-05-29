@@ -17,7 +17,7 @@ public static class HttpsVerifier
         using var handler = new HttpClientHandler { AllowAutoRedirect = false };
         using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
 
-        log($"Verifying HTTPS for {unique.Count} domain(s)...");
+        log(Loc.F("log.verify.start", unique.Count));
 
         foreach (var d in unique)
         {
@@ -25,7 +25,7 @@ public static class HttpsVerifier
             {
                 using var response = client.GetAsync($"https://{d}/").Result;
                 var code = (int)response.StatusCode;
-                log($"  {d}: HTTP {code}");
+                log(Loc.F("log.verify.ok", d, code));
                 results.Add(new HttpsVerifyResult(d, true, code, null));
             }
             catch (Exception ex)
@@ -33,13 +33,13 @@ public static class HttpsVerifier
                 var inner = ex;
                 while (inner.InnerException != null) inner = inner.InnerException;
                 var message = inner.Message;
-                log($"  {d}: FAIL — {message}");
+                log(Loc.F("log.verify.fail", d, message));
                 results.Add(new HttpsVerifyResult(d, false, null, message));
             }
         }
 
         var okCount = results.Count(r => r.Ok);
-        log($"Verification: {okCount}/{results.Count} OK");
+        log(Loc.F("log.verify.result", okCount, results.Count));
 
         return results;
     }

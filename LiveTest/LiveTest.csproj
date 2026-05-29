@@ -9,6 +9,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\Localization.cs" Link="Localization.cs" />
     <Compile Include="..\CertManager.cs" Link="CertManager.cs" />
     <Compile Include="..\HostsFileManager.cs" Link="HostsFileManager.cs" />
     <Compile Include="..\VhostsBuilder.cs" Link="VhostsBuilder.cs" />
